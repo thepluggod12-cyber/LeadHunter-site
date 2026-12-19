@@ -32,6 +32,7 @@ const workspaces = new Map();
 let searchRequests = 0;
 const logoutScopes = [];
 const accountUpdates = [];
+let reauthenticationRequests = 0;
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "*",
@@ -65,9 +66,12 @@ const api = http.createServer(async (request, response) => {
   } else if (url.pathname === "/auth/v1/logout") {
     logoutScopes.push(url.searchParams.get("scope"));
     response.writeHead(204, cors); response.end();
+  } else if (url.pathname === "/auth/v1/reauthenticate" && request.method === "GET" && email) {
+    reauthenticationRequests += 1;
+    json(response, 200, {});
   } else if (url.pathname === "/auth/v1/user" && request.method === "PUT" && email) {
     accountUpdates.push(body);
-    if (body.password === "reauth-required") {
+    if (body.password === "reauth-required" && (body.nonce !== "123456" || body.current_password !== "old-password")) {
       json(response, 422, { message: "Recent sign-in required" });
     } else {
       json(response, 200, { ...accounts.get(email), ...(body.email ? { new_email: body.email } : {}) });
@@ -266,11 +270,18 @@ const fill = (page, selector, value) => page.$eval(selector, (element, text) => 
     await fill(page, "#account-password-confirm", "reauth-required");
     await clickText(page, ".profile-form button", "Change password");
     await waitText(page, '[role="status"]', "Recent sign-in required");
-    await fill(page, "#account-password", "new-password");
-    await fill(page, "#account-password-confirm", "new-password");
+    await clickText(page, ".profile-form button", "Send verification code");
+    await waitText(page, '[role="status"]', "check your confirmed email or phone");
+    assert.equal(reauthenticationRequests, 1);
+    await fill(page, "#account-current-password", "old-password");
+    await fill(page, "#account-verification-code", "123456");
     await clickText(page, ".profile-form button", "Change password");
     await waitText(page, '[role="status"]', "Your password was updated");
+    assert.equal(accountUpdates.at(-1).current_password, "old-password");
+    assert.equal(accountUpdates.at(-1).nonce, "123456");
     assert.equal(await page.$eval("#account-password", (input) => input.value), "");
+    assert.equal(await page.$eval("#account-current-password", (input) => input.value), "");
+    assert.equal(await page.$eval("#account-verification-code", (input) => input.value), "");
     await clickText(page, "button", "Back to workspace");
     await waitText(page, ".business-profile-summary", "Original Business");
     assert.equal(JSON.stringify(workspaces.get("first@example.test").data.prospects), retainedProspects);

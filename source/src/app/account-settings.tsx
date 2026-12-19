@@ -9,8 +9,10 @@ export default function AccountSettings({ client, email, onClose }: {
   onClose: () => void;
 }) {
   const [newEmail, setNewEmail] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [nonce, setNonce] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -50,13 +52,33 @@ export default function AccountSettings({ client, email, onClose }: {
     setBusy(true);
     setMessage("");
     try {
-      const { error } = await client.auth.updateUser({ password });
+      const { error } = await client.auth.updateUser({
+        password,
+        ...(currentPassword ? { current_password: currentPassword } : {}),
+        ...(nonce.trim() ? { nonce: nonce.trim() } : {}),
+      });
       if (error) throw error;
+      setCurrentPassword("");
       setPassword("");
       setConfirmPassword("");
+      setNonce("");
       setMessage("Your password was updated.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not update your password. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendVerificationCode() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const { error } = await client.auth.reauthenticate();
+      if (error) throw error;
+      setMessage("If a verification code is required, check your confirmed email or phone.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not send a verification code. Try again.");
     } finally {
       setBusy(false);
     }
@@ -76,8 +98,12 @@ export default function AccountSettings({ client, email, onClose }: {
         </form>
         <hr />
         <form className="profile-form" onSubmit={changePassword}>
+          <label className="form-field"><span>Current password (if required)</span><input id="account-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /></label>
           <label className="form-field"><span>New password</span><input id="account-password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={6} required /></label>
           <label className="form-field"><span>Confirm new password</span><input id="account-password-confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} minLength={6} required /></label>
+          <p>Some accounts require a verification code to change their password.</p>
+          <button className="button button-secondary auth-submit" disabled={busy} type="button" onClick={() => void sendVerificationCode()}>Send verification code</button>
+          <label className="form-field"><span>Verification code (if required)</span><input id="account-verification-code" type="text" inputMode="numeric" autoComplete="one-time-code" value={nonce} onChange={(event) => setNonce(event.target.value)} /></label>
           <button className="button button-primary auth-submit" disabled={busy} type="submit">Change password</button>
         </form>
         <button className="button button-secondary auth-submit" disabled={busy} onClick={onClose}>Back to workspace</button>

@@ -117,7 +117,9 @@ not signed out. Save pending workspace changes before signing out.
 Use **Account settings** to request an email change or update your password.
 Email changes may require confirmation from both the old and new addresses,
 depending on the Supabase Auth configuration. Password policies and any
-reauthentication requirements are enforced by Supabase.
+reauthentication requirements are enforced by Supabase. If required, enter
+your current password or use **Send verification code** and enter the code
+received at your confirmed email or phone before changing your password.
 
 **Territory Hunter** maps the current search results and saved prospects.
 Search results saved as prospects retain their coordinates; to map older or
